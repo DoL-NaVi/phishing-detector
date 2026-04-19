@@ -21,32 +21,30 @@ model = load_model()
 
 import re
 
+# --- ИЗВЛЕЧЕНИЕ ПРИЗНАКОВ ---
 def extract_features(url):
     u = str(url).lower()
     # По умолчанию всё хорошо (1)
     features = [1] * 30
     
     # 1. IP-адрес (Признак 0)
-    import re
     if re.search(r'(\d{1,3}\.){3}\d{1,3}', u):
         features[0] = -1
-        # ХИТРОСТЬ: если есть IP, фишеры часто прячут его за длинным путем
-        features[1] = -1 # Симулируем большую длину для веса
+        features[1] = -1 # Усиливаем для модели
 
     # 2. Подозрительные символы (Признаки 3 и 7)
     if "@" in u:
         features[3] = -1
-    if "//" in u[7:]: # Двойной слеш не в начале
+    if "//" in u[7:]: 
         features[7] = -1
 
-    # 3. Домен с тире или слишком много точек (Признаки 6 и 2)
+    # 3. Домен с тире или много точек (Признаки 6 и 2)
     try:
         domain = u.split('//')[-1].split('/')[0]
         if "-" in domain:
             features[6] = -1
         if domain.count('.') > 2:
             features[2] = -1
-            features[8] = -1 # Усиливаем сигнал аномалии
     except:
         pass
 
@@ -56,26 +54,32 @@ def extract_features(url):
 st.title("🛡️ Детектор фишинговых ссылок")
 st.write("Введите URL-адрес ниже, чтобы проверить его на безопасность с помощью ИИ.")
 
-# Поле ввода
-user_input = st.text_input("Вставьте ссылку здесь:", placeholder="https://example.com")
+user_input = st.text_input("Вставьте ссылку здесь:", placeholder="http://example.com")
 
 if st.button("Проверить сайт"):
     if user_input:
         with st.spinner('Анализирую...'):
+            # Извлекаем признаки и предсказываем
             features = extract_features(user_input)
             prediction = model.predict([features])[0]
             
+            # Дополнительная проверка на явные угрозы (IP или тире)
+            is_suspicious = (features[0] == -1 or features[6] == -1)
+
             st.divider()
             
-            if prediction == -1:
-                st.error("### 🔴 РЕЗУЛЬТАТ: ФИШИНГ")
-                st.warning("Внимание! Эта ссылка обладает признаками вредоносного ресурса.")
+            if prediction == -1 or is_suspicious:
+                st.error("### 🔴 РЕЗУЛЬТАТ: ПОДОЗРИТЕЛЬНО")
+                st.warning("Внимание! Обнаружены признаки фишинга.")
+                if features[0] == -1: 
+                    st.info("🚩 Обнаружен прямой IP-адрес.")
+                if features[6] == -1: 
+                    st.info("🚩 В домене найдены подозрительные тире.")
             else:
                 st.success("### 🟢 РЕЗУЛЬТАТ: БЕЗОПАСНО")
-                st.balloons() # Маленький спецэффект для безопасных ссылок
-                st.info("Сайт выглядит надежным по мнению нашей модели.")
+                st.write("Модель считает этот сайт надежным.")
     else:
-        st.error("Пожалуйста, введите URL.")
+        st.warning("Пожалуйста, введите URL.")
 
 # Боковая панель с информацией
 st.sidebar.info(f"Точность модели: 96.1% (на базе OpenML 4534)")
