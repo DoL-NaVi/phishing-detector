@@ -19,13 +19,43 @@ def load_model():
 
 model = load_model()
 
+import re
+
 # --- ЛОГИКА ПРОВЕРКИ ---
 def extract_features(url):
+    # Приводим к нижнему регистру (на английском - .lower())
     u = str(url).lower()
+    
+    # Создаем список из 30 признаков (по умолчанию 1 - безопасно)
     features = [1] * 30
-    if len(u) > 54: features[1] = -1
-    if "@" in u: features[3] = -1
-    if u.count('.') > 3: features[2] = -1
+    
+    # 1. Проверка на IP-адрес (Признак №0)
+    # Если в ссылке есть цифры вроде 123.45.67.89
+    ip_pattern = re.compile(r'(\d{1,3}\.){3}\d{1,3}')
+    if ip_pattern.search(u):
+        features[0] = -1
+        
+    # 2. Длина URL (Признак №1)
+    if len(u) > 54:
+        features[1] = -1
+        
+    # 3. Наличие символа @ (Признак №3)
+    if "@" in u:
+        features[3] = -1
+        
+    # 4. Проверка тире в домене (Признак №6)
+    # Фишеры часто пишут apple-login.com вместо apple.com
+    try:
+        domain = u.split('//')[-1].split('/')[0]
+        if "-" in domain:
+            features[6] = -1
+    except:
+        pass
+
+    # 5. Количество точек (Признак №2)
+    if u.count('.') > 3:
+        features[2] = -1
+        
     return features
 
 # --- ИНТЕРФЕЙС САЙТА ---
